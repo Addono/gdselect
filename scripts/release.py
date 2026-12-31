@@ -87,6 +87,12 @@ def prepare(root: pathlib.Path, dry_run: bool) -> str:
             + text[match.end() :]
         )
         cargo_toml.write_text(updated_cargo, encoding="utf-8", newline="\n")
+        cargo_lock = root / "Cargo.lock"
+        if cargo_lock.exists():
+            subprocess.check_call(
+                ["cargo", "check", "--quiet", "--offline"],
+                cwd=root,
+            )
         for path in files:
             path.unlink()
 
