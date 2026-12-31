@@ -1,0 +1,9 @@
+/target
+.agents/
+.apm/
+.copilot/
+.gemini/
+.grok/
+.opencode/
+.pi/
+apm.lock.yaml

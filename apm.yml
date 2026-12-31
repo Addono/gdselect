@@ -1,0 +1,20 @@
+name: gdselect
+version: 0.1.0
+description: AST-based affected test selection for Godot 4 projects
+author: Adriaan Knapen
+# Which agent platforms to deploy to.
+# Resolution order: --target flag > this field > 'apm config set target'
+# > auto-detect from filesystem.
+# Accepted values: agent-skills, antigravity, claude, codex, copilot, cursor, gemini, grok-bot, grok-build, hermes, kiro, opencode, pi, windsurf
+targets:
+  - copilot
+  - gemini
+  - grok-build
+  - opencode
+  - pi
+dependencies:
+  apm:
+    - mattpocock/skills
+  mcp: []
+includes: auto
+scripts: {}
