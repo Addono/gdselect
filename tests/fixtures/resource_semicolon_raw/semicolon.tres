@@ -1,0 +1,6 @@
+; comment with "unclosed quote
+[gd_resource type="Resource" format=3]
+
+[resource]
+; another "comment; with quote
+path = "res://src/semi.tres"

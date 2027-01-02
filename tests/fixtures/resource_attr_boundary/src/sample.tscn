@@ -1,0 +1,5 @@
+[gd_scene load_steps=2 format=3 data_uid="uid://fakeuid" uid="uid://realuid"]
+
+[ext_resource type="Resource" data_uid="uid://fakeext" id="1" path="res://src/other.tres"]
+
+[node name="Root" type="Node"]

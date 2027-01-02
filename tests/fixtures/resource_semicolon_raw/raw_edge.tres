@@ -1,0 +1,5 @@
+[gd_resource type="Resource" format=3]
+
+[resource]
+raw_text = r"ends \"
+path = r"res://src/raw.tres"

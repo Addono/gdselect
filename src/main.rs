@@ -55,7 +55,7 @@ enum Commands {
         #[arg(long, default_value_t = false)]
         include_addons: bool,
 
-        /// Fall back to all tests if a changed file has dynamic load(expr) or parse errors
+        /// Additionally fall back to all tests for any changed file using dynamic load(expr)
         #[arg(long, default_value_t = false)]
         strict_fallback: bool,
 
@@ -108,7 +108,7 @@ fn git_changed_files(root: &Path, base: &str, head: &str) -> Result<Vec<String>>
     let output = Command::new("git")
         .arg("-C")
         .arg(root)
-        .args(["diff", "--name-only", &range])
+        .args(["diff", "--name-only", "--no-renames", &range])
         .output()
         .with_context(|| format!("failed to execute git diff for range {range}"))?;
     if !output.status.success() {
@@ -338,6 +338,20 @@ mod tests {
         .unwrap();
 
         assert!(graph.dynamic_load_files.contains("src/loader.gd"));
+        let default_res = select_affected(
+            &graph,
+            &["src/loader.gd".to_string()],
+            &SelectOptions {
+                strict_fallback: false,
+            },
+        );
+        assert!(default_res.run_all);
+        assert!(default_res
+            .fallback_reasons
+            .iter()
+            .any(|reason| reason.contains("dynamic load target unresolved: src/loader.gd")));
+        assert_eq!(default_res.selected_tests.len(), 2);
+
         let res = select_affected(
             &graph,
             &["src/loader.gd".to_string()],
@@ -346,6 +360,10 @@ mod tests {
             },
         );
         assert!(res.run_all);
+        assert!(res
+            .fallback_reasons
+            .iter()
+            .any(|reason| reason.contains("file uses dynamic load(expr): src/loader.gd")));
         assert_eq!(res.selected_tests.len(), 2);
     }
 }

@@ -1,0 +1,7 @@
+config_version=5
+
+[autoload]
+BrokenAutoload="*res://src/autoload/BrokenAutoload.gd"
+
+[gui]
+theme="res://assets/BrokenTheme.tres"

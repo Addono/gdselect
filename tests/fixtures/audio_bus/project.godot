@@ -1,0 +1,10 @@
+config_version=5
+
+[application]
+config/name="Audio Bus Fixture"
+
+[audio]
+bus_layout="res://default_bus_layout.tres"
+
+[autoload]
+GlobalBus="*res://src/autoload/GlobalBus.gd"

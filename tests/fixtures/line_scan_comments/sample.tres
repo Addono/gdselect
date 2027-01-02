@@ -1,0 +1,7 @@
+[gd_resource type="Resource" format=3]
+
+[resource]
+; path = "res://src/ghost1.tres"
+# path = "res://src/ghost2.tres"
+path = "res://src/real.tres" ; res://src/ghost3.tres
+text = "literal ; not comment # still string res://src/instring.tres"

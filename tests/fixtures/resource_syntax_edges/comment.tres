@@ -1,0 +1,7 @@
+# leading comment
+[gd_resource type="Resource" format=3]
+
+# another comment
+[resource]
+# property comment
+path = "res://src/b.tres" # trailing comment
