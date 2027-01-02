@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Resource" id="1" path="res://src/real.tres"]
+
+[node name="Root" type="Node"]
+ext_path = ExtResource("1") ; old = ExtResource("2") res://src/ghost.tres

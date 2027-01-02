@@ -1,0 +1,7 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Resource" id="1" path="res://src/e.tres"]
+[ext_resource type="Resource" id="2" path="res://src/f.tres"]
+
+[node name="Root" type="Node"]
+paths = [ExtResource("1"), ExtResource("2")]

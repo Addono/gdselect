@@ -1,0 +1,5 @@
+[gd_scene load_steps=2 format=3 uid = "uid://space_scene"]
+
+[ext_resource type="Resource" id = "1" path = "res://src/e.tres"]
+
+[node name="Root" type="Node"]

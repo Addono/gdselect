@@ -1,0 +1,6 @@
+# project comment
+config_version=5
+
+# another comment
+[application]
+config/name="Resource Syntax Edges"

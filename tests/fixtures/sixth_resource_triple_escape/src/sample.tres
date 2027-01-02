@@ -1,0 +1,7 @@
+[gd_resource type="Resource" format=3]
+
+[resource]
+note = """prefix \""" still inside
+[weird='quote']
+text"""
+real = "res://src/real.tres"

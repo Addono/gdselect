@@ -9,6 +9,20 @@ pub struct ProjectConfig {
     pub global_resources: BTreeSet<String>,
     /// Whether project.godot had syntax/parse errors.
     pub has_parse_error: bool,
+    /// Parsed `application/run/main_scene` value (normalized path or raw `uid://...` until resolved).
+    #[serde(skip)]
+    pub main_scene: Option<String>,
+    /// `uid://...` references found in project.godot, resolved after the uid map is built.
+    #[serde(skip)]
+    pub uid_refs: BTreeSet<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct DynamicLoadSite {
+    /// Resolved project-relative paths or `uid://...` targets discovered for this load call.
+    pub exact_refs: BTreeSet<String>,
+    /// True when the target could not be bounded to exact static immutable refs.
+    pub opaque: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -21,6 +35,12 @@ pub struct ParsedGdScript {
     pub identifiers: BTreeSet<String>,
     pub has_dynamic_load: bool,
     pub has_parse_error: bool,
+    /// All string literal values in the file (used for autoload `/root/<Name>` references).
+    pub string_literals: BTreeSet<String>,
+    /// `uid://...` references used in load/preload/ResourceLoader*/extends contexts.
+    pub dependency_uid_refs: BTreeSet<String>,
+    /// Dynamic load call sites with bounded target analysis.
+    pub dynamic_sites: Vec<DynamicLoadSite>,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -29,6 +49,8 @@ pub struct ParsedResource {
     pub resource_refs: BTreeSet<String>,
     pub uid_refs: BTreeSet<String>,
     pub has_parse_error: bool,
+    /// `uid://...` references from `[ext_resource ... uid="..."]` headers.
+    pub dependency_uid_refs: BTreeSet<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -50,6 +72,30 @@ pub struct ProjectGraph {
     pub dynamic_load_files: BTreeSet<String>,
     /// Total number of indexed project files.
     pub indexed_files: usize,
+    /// Every walked, non-skipped project file (including assets and sidecars).
+    #[serde(skip)]
+    pub all_files: BTreeSet<String>,
+    /// Files with a dynamic load site whose target cannot be bounded.
+    #[serde(skip)]
+    pub unresolved_dynamic_files: BTreeSet<String>,
+    /// File -> unresolved/ambiguous dependency-context UID references.
+    #[serde(skip)]
+    pub unresolved_uid_files: BTreeMap<String, BTreeSet<String>>,
+    /// Changed file -> autoload names whose forward dependency closure includes it.
+    #[serde(skip)]
+    pub autoload_dependency_map: BTreeMap<String, BTreeSet<String>>,
+    /// Changed file -> global resource roots whose forward dependency closure includes it.
+    #[serde(skip)]
+    pub global_resource_dependency_map: BTreeMap<String, BTreeSet<String>>,
+    /// Union of forward dependency closures of all autoload scripts and global resources (including main_scene).
+    #[serde(skip)]
+    pub global_dependency_closure: BTreeSet<String>,
+    /// Unresolved or ambiguous UID references from project.godot.
+    #[serde(skip)]
+    pub project_unresolved_uid_refs: BTreeSet<String>,
+    /// Whether the graph was built with addons/ included.
+    #[serde(skip)]
+    pub include_addons: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]

@@ -1,0 +1,11 @@
+config_version=5
+
+[application]
+config/name="Global Rules Fixture"
+run/main_scene="res://src/main/Main.tscn"
+
+[autoload]
+AudioManager="*res://src/autoload/AudioManager.gd"
+
+[gui]
+theme="res://assets/theme.tres"

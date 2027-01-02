@@ -6,7 +6,7 @@ pub struct SelectOptions {
 }
 
 /// Select all test suites affected by `changed_raw`.
-/// Fails safe to `run_all = true` when global config or autoloads change.
+/// Applies conservative safe fallbacks by default; `strict_fallback` adds extra strictness.
 pub fn select_affected(
     graph: &ProjectGraph,
     changed_raw: &[String],
@@ -22,34 +22,142 @@ pub fn select_affected(
     changed_files.sort();
 
     let total_tests = graph.tests.len();
-    let mut fallback_reasons: Vec<String> = Vec::new();
     let autoload_paths: BTreeSet<&str> = graph
         .config
         .autoloads
         .values()
         .map(String::as_str)
         .collect();
+    let mut fallback_reasons: BTreeSet<String> = BTreeSet::new();
 
-    for path in &changed_files {
-        if path == "project.godot" {
-            fallback_reasons.push("project.godot changed (global configuration)".to_string());
-        } else if autoload_paths.contains(path.as_str()) {
-            fallback_reasons.push(format!("autoload script changed: {path}"));
-        } else if graph.config.global_resources.contains(path) {
-            fallback_reasons.push(format!(
-                "global resource from project.godot changed: {path}"
+    if !changed_files.is_empty() {
+        if graph.config.has_parse_error {
+            fallback_reasons
+                .insert("project.godot parse error (global configuration incomplete)".to_string());
+        }
+        for uid in &graph.project_unresolved_uid_refs {
+            fallback_reasons.insert(format!(
+                "unresolved or ambiguous uid reference in project.godot: {uid}"
             ));
-        } else if opts.strict_fallback && graph.dynamic_load_files.contains(path) {
-            fallback_reasons.push(format!("file uses dynamic load(expr): {path}"));
-        } else if opts.strict_fallback && graph.parse_error_files.contains(path) {
-            fallback_reasons.push(format!("file had AST parse errors: {path}"));
+        }
+        for parse_error_file in &graph.parse_error_files {
+            if parse_error_file == "project.godot" {
+                continue;
+            }
+            if autoload_paths.contains(parse_error_file.as_str())
+                || graph.config.global_resources.contains(parse_error_file)
+            {
+                fallback_reasons.insert(format!(
+                    "parse error in global config file: {parse_error_file}"
+                ));
+            }
+        }
+
+        for path in &changed_files {
+            let is_autoload = autoload_paths.contains(path.as_str());
+            let is_global_direct = graph.config.global_resources.contains(path);
+
+            if path == "project.godot" {
+                fallback_reasons.insert("project.godot changed (global configuration)".to_string());
+            } else if is_autoload {
+                fallback_reasons.insert(format!("autoload script changed: {path}"));
+            } else if is_global_direct {
+                fallback_reasons.insert(format!(
+                    "global resource from project.godot changed: {path}"
+                ));
+            }
+
+            if !is_autoload {
+                if let Some(names) = graph.autoload_dependency_map.get(path) {
+                    let joined = names.iter().cloned().collect::<Vec<_>>().join(", ");
+                    fallback_reasons.insert(format!(
+                        "autoload dependency changed: {path} (autoload: {joined})"
+                    ));
+                }
+            }
+            if !is_global_direct && !is_autoload {
+                if let Some(roots) = graph.global_resource_dependency_map.get(path) {
+                    let joined = roots.iter().cloned().collect::<Vec<_>>().join(", ");
+                    fallback_reasons.insert(format!(
+                        "dependency of global resource from project.godot changed: {path} (global resource: {joined})"
+                    ));
+                }
+            }
+
+            if path.ends_with(".uid") || path.ends_with(".import") {
+                fallback_reasons.insert(format!("uid/import sidecar changed: {path}"));
+            }
+            if !graph.include_addons && path.starts_with("addons/") {
+                fallback_reasons.insert(format!(
+                    "changed file under excluded addons/ directory: {path}"
+                ));
+            }
+            if !graph.all_files.contains(path) {
+                fallback_reasons.insert(format!(
+                    "changed file not present in indexed project (deleted or renamed): {path}"
+                ));
+            }
+            if graph.parse_error_files.contains(path) {
+                fallback_reasons.insert(format!("parse error in changed file: {path}"));
+            }
+            if let Some(uids) = graph.unresolved_uid_files.get(path) {
+                let joined = uids.iter().cloned().collect::<Vec<_>>().join(", ");
+                fallback_reasons.insert(format!(
+                    "unresolved uid reference in file: {path} ({joined})"
+                ));
+            }
+            if opts.strict_fallback && graph.dynamic_load_files.contains(path) {
+                fallback_reasons.insert(format!("file uses dynamic load(expr): {path}"));
+            }
+            if graph.unresolved_dynamic_files.contains(path) {
+                fallback_reasons.insert(format!("dynamic load target unresolved: {path}"));
+            }
+        }
+
+        for file in &graph.global_dependency_closure {
+            if graph.parse_error_files.contains(file) {
+                fallback_reasons
+                    .insert(format!("parse error in global dependency closure: {file}"));
+            }
+            if let Some(uids) = graph.unresolved_uid_files.get(file) {
+                let joined = uids.iter().cloned().collect::<Vec<_>>().join(", ");
+                fallback_reasons.insert(format!(
+                    "unresolved uid reference in global dependency closure: {file} ({joined})"
+                ));
+            }
+        }
+
+        let reachable = test_reachable_files(graph);
+        for parse_error_file in &graph.parse_error_files {
+            if reachable.contains(parse_error_file) {
+                fallback_reasons.insert(format!(
+                    "parse error in test-reachable file (dependency edges incomplete): {parse_error_file}"
+                ));
+            }
+        }
+        if opts.strict_fallback {
+            for loader in &graph.unresolved_dynamic_files {
+                if reachable.contains(loader) {
+                    fallback_reasons.insert(format!(
+                        "dynamic load target unresolved in test-reachable file: {loader}"
+                    ));
+                }
+            }
+        }
+        for (file, uids) in &graph.unresolved_uid_files {
+            if reachable.contains(file) {
+                let joined = uids.iter().cloned().collect::<Vec<_>>().join(", ");
+                fallback_reasons.insert(format!(
+                    "unresolved uid reference in test-reachable file: {file} ({joined})"
+                ));
+            }
         }
     }
 
     if !fallback_reasons.is_empty() {
         return SelectResult {
             run_all: true,
-            fallback_reasons,
+            fallback_reasons: fallback_reasons.into_iter().collect(),
             changed_files,
             selected_tests: graph.tests.iter().cloned().collect(),
             total_tests,
@@ -57,22 +165,14 @@ pub fn select_affected(
         };
     }
 
-    // Reverse-edge BFS starting from every changed file (also normalize .uid/.import sidecars to their target).
+    // Reverse-edge BFS starting from every changed file.
     let mut queue: VecDeque<String> = VecDeque::new();
     let mut parent: BTreeMap<String, Option<String>> = BTreeMap::new();
 
-    for raw_changed in &changed_files {
-        let mut seeds = vec![raw_changed.clone()];
-        if let Some(base) = raw_changed.strip_suffix(".uid") {
-            seeds.push(base.to_string());
-        } else if let Some(base) = raw_changed.strip_suffix(".import") {
-            seeds.push(base.to_string());
-        }
-        for seed in seeds {
-            if !parent.contains_key(&seed) {
-                parent.insert(seed.clone(), None);
-                queue.push_back(seed);
-            }
+    for seed in &changed_files {
+        if !parent.contains_key(seed) {
+            parent.insert(seed.clone(), None);
+            queue.push_back(seed.clone());
         }
     }
 
@@ -96,12 +196,31 @@ pub fn select_affected(
 
     SelectResult {
         run_all: false,
-        fallback_reasons,
+        fallback_reasons: Vec::new(),
         changed_files,
         selected_tests: selected_set.into_iter().collect(),
         total_tests,
         reasons,
     }
+}
+
+/// Files reachable from tests by following forward dependency edges (including the tests themselves).
+fn test_reachable_files(graph: &ProjectGraph) -> BTreeSet<String> {
+    let mut reachable = BTreeSet::new();
+    let mut stack: Vec<String> = graph.tests.iter().cloned().collect();
+    while let Some(current) = stack.pop() {
+        if !reachable.insert(current.clone()) {
+            continue;
+        }
+        if let Some(deps) = graph.forward_deps.get(&current) {
+            for dep in deps {
+                if !reachable.contains(dep) {
+                    stack.push(dep.clone());
+                }
+            }
+        }
+    }
+    reachable
 }
 
 fn reconstruct_chain(target: &str, parent: &BTreeMap<String, Option<String>>) -> Vec<String> {
